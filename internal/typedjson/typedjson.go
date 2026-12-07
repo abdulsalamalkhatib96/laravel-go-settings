@@ -162,12 +162,20 @@ func checkValue(data []byte, t reflect.Type, strict bool) error {
 				}
 				continue
 			}
-			if field.quoted && !bytes.Equal(bytes.TrimSpace(value), []byte("null")) {
+			quotedValue := bytes.TrimSpace(value)
+			if field.quoted && len(quotedValue) > 0 && quotedValue[0] == '"' {
 				var inner string
-				if err := json.Unmarshal(value, &inner); err != nil || !codec.ValidJSON([]byte(inner)) {
+				if err := json.Unmarshal(value, &inner); err != nil {
 					return ErrType
 				}
-				value = json.RawMessage(inner)
+				// The standard library's treatment of ,string on named pointer
+				// types differs across supported Go releases. Preflight a valid
+				// inner JSON value (especially null), but let the final native
+				// decode decide which representation this field accepts. Custom
+				// JSON decoders can also accept non-JSON string contents.
+				if codec.ValidJSON([]byte(inner)) {
+					value = json.RawMessage(inner)
+				}
 			}
 			if err := checkValue(value, field.typ, strict); err != nil {
 				return err
@@ -262,7 +270,7 @@ func collectFields(t reflect.Type) ([]jsonField, error) {
 		for i := 0; i < current.NumField(); i++ {
 			f := current.Field(i)
 			base := f.Type
-			if base.Name() == "" && base.Kind() == reflect.Pointer {
+			if base.Kind() == reflect.Pointer {
 				base = base.Elem()
 			}
 			if f.PkgPath != "" && (!f.Anonymous || base.Kind() != reflect.Struct) {

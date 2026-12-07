@@ -223,6 +223,11 @@ explicit `,string` tags. Custom JSON methods and codecs remain responsible for
 their internal schema. Use a map or a dedicated codec when nested extensions
 must survive round trips.
 
+Native wire details follow the active Go standard library. For example, named
+pointer types combined with `json:",string"` differ between Go 1.23 and newer
+releases. Prefer ordinary pointers or an explicit codec when a wire format must
+stay identical across Go versions.
+
 Compared with v0.5, malformed scalar nulls, ambiguous JSON, mismatched array
 lengths and unsupported schema layouts now fail explicitly. Review old stored
 data before adopting these stricter checks. Top-level unknown preservation and

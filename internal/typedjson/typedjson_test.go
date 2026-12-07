@@ -170,26 +170,6 @@ func TestUnknownAndCasePolicy(t *testing.T) {
 }
 
 func TestStringTagsAndEmbedding(t *testing.T) {
-	// encoding/json ignores ,string for a named pointer type. Only an unnamed
-	// pointer is dereferenced when deciding whether the string option applies.
-	type intPointer *int
-	type namedPointer struct {
-		Value intPointer `json:"value,string"`
-	}
-	n := 42
-	pointerValue := namedPointer{Value: intPointer(&n)}
-	pointerData, err := typedjson.Marshal(reflect.ValueOf(pointerValue))
-	if err != nil || string(pointerData) != `{"value":42}` {
-		t.Fatalf("named pointer marshal: %s %v", pointerData, err)
-	}
-	pointerResult, err := decode[namedPointer](string(pointerData), true)
-	if err != nil || pointerResult.Value == nil || *pointerResult.Value != n {
-		t.Fatalf("named pointer roundtrip: %#v %v", pointerResult, err)
-	}
-	if _, err := decode[namedPointer](`{"value":"42"}`, true); err == nil {
-		t.Fatal("named pointer unexpectedly accepted a quoted number")
-	}
-
 	type quoted struct {
 		Count int     `json:"count,string"`
 		Name  string  `json:"name,string,omitempty"`
@@ -219,6 +199,94 @@ func TestStringTagsAndEmbedding(t *testing.T) {
 	}
 	if got, err := decode[embedded](`{"count":4,"next":{"count":5},"visible":false}`, true); err != nil || got.Count != 4 || got.Next.Count != 5 {
 		t.Fatalf("embedded recursive fields: %#v %v", got, err)
+	}
+}
+
+func TestStringTagsMatchNativeForNamedPointers(t *testing.T) {
+	// Go releases differ on whether ,string applies to a named pointer. Both
+	// serialization and accepted wire values must follow the native runtime,
+	// without hardcoding a version or weakening null checks on native scalars.
+	type intPointer *int
+	type boolPointer *bool
+	type stringPointer *string
+	n, b, s := 42, true, "hello"
+	for _, value := range []any{
+		struct {
+			Value intPointer `json:"value,string"`
+		}{intPointer(&n)},
+		struct {
+			Value boolPointer `json:"value,string"`
+		}{boolPointer(&b)},
+		struct {
+			Value stringPointer `json:"value,string"`
+		}{stringPointer(&s)},
+	} {
+		typ := reflect.TypeOf(value)
+		nativeData, err := json.Marshal(value)
+		if err != nil {
+			t.Fatal(err)
+		}
+		data, err := typedjson.Marshal(reflect.ValueOf(value))
+		if err != nil || !bytes.Equal(data, nativeData) {
+			t.Fatalf("%v marshal: %s, native %s, error %v", typ, data, nativeData, err)
+		}
+		result := reflect.New(typ)
+		if err := typedjson.Unmarshal(data, result.Elem(), true); err != nil || !reflect.DeepEqual(result.Elem().Interface(), value) {
+			t.Fatalf("%v roundtrip: %s %v", typ, data, err)
+		}
+		for _, input := range []string{
+			`{"value":42}`, `{"value":"42"}`, `{"value":true}`, `{"value":"true"}`,
+			`{"value":"hello"}`, `{"value":"\"hello\""}`, `{"value":"null"}`, `{"value":null}`,
+		} {
+			native, actual := reflect.New(typ), reflect.New(typ)
+			nativeErr := json.Unmarshal([]byte(input), native.Interface())
+			err := typedjson.Unmarshal([]byte(input), actual.Elem(), true)
+			if (err == nil) != (nativeErr == nil) || err == nil && !reflect.DeepEqual(native.Elem().Interface(), actual.Elem().Interface()) {
+				t.Fatalf("%v input %s: native error %v, typed error %v", typ, input, nativeErr, err)
+			}
+		}
+	}
+}
+
+type quotedJSON string
+
+func (v quotedJSON) MarshalJSON() ([]byte, error) { return json.Marshal(string(v)) }
+func (v *quotedJSON) UnmarshalJSON(data []byte) error {
+	// A custom JSON decoder can support either a regular JSON string or the
+	// unquoted content supplied by encoding/json for a ,string field.
+	if len(data) != 0 && data[0] == '"' {
+		var text string
+		if err := json.Unmarshal(data, &text); err != nil {
+			return err
+		}
+		*v = quotedJSON(text)
+		return nil
+	}
+	*v = quotedJSON(data)
+	return nil
+}
+
+func TestStringTagsHonorCustomJSONDecoders(t *testing.T) {
+	type config struct {
+		Value quotedJSON `json:"value,string"`
+	}
+	value := config{Value: "plain-token"}
+	data, err := typedjson.Marshal(reflect.ValueOf(value))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var native config
+	if err := json.Unmarshal(data, &native); err != nil || native != value {
+		t.Fatal("native custom roundtrip", native, err)
+	}
+	got, err := decode[config](string(data), true)
+	if err != nil || got != value {
+		t.Fatal("custom decoder did not receive its native representation", got, err)
+	}
+	for _, input := range []string{`{"value":null}`, `{"value":"null"}`} {
+		if _, err := decode[config](input, true); err == nil {
+			t.Fatalf("non-nullable custom field accepted null: %s", input)
+		}
 	}
 }
 
