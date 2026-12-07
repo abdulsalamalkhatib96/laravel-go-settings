@@ -17,6 +17,7 @@ import(
  "github.com/abdulsalamalkhatib96/laravel-go-settings/migration"
  "github.com/abdulsalamalkhatib96/laravel-go-settings/scope"
  "encoding/json"
+ "github.com/abdulsalamalkhatib96/laravel-go-settings/cache"
  "errors"
  "github.com/abdulsalamalkhatib96/laravel-go-settings/repository/contracttest"
  "github.com/abdulsalamalkhatib96/laravel-go-settings/repository/sqlstore"
@@ -95,4 +96,25 @@ func TestTransactionalMigrations(t *testing.T){
   if err=runner.Rollback(ctx,1);err!=nil{t.Fatal(err)}
   if _,err=s.Load(ctx,repository.GroupKey{Scope:"global",Group:"migration_test"});!errors.Is(err,repository.ErrNotFound){t.Fatal(err)}
  })}
+}
+
+func TestRedisCache(t *testing.T){
+ addr:=os.Getenv("SETTINGS_TEST_REDIS");if addr==""{t.Skip("service not configured")}
+ client:=redis.NewClient(&redis.Options{Addr:addr,MaxRetries:-1});defer client.Close()
+ ctx:=context.Background()
+ prefix:=fmt.Sprintf("settings-cache-test:%d",time.Now().UnixNano())
+ b,err:=cache.NewRedis(func(ctx context.Context,script string,keys []string,args ...any)(any,error){return client.Eval(ctx,script,keys,args...).Result()},prefix);if err!=nil{t.Fatal(err)}
+ k:=repository.GroupKey{Scope:"global",Group:"cache"}
+ token,rec,err:=b.Probe(ctx,k,time.Second);if err!=nil||rec!=nil{t.Fatal(rec,err)}
+ v:=repository.Record{Version:10,Values:map[string]json.RawMessage{"x":json.RawMessage("1")}}
+ if err=b.Fill(ctx,k,token,v);err!=nil{t.Fatal(err)}
+ v.Version=9;if err=b.Fill(ctx,k,token,v);err!=nil{t.Fatal(err)}
+ _,rec,err=b.Probe(ctx,k,time.Second);if err!=nil||rec==nil||rec.Version!=10{t.Fatal(rec,err)}
+ if err=b.Invalidate(ctx,k);err!=nil{t.Fatal(err)}
+ token2,rec,err:=b.Probe(ctx,k,time.Second);if err!=nil||rec!=nil||token2==token{t.Fatal(rec,err)}
+ if err=b.Fill(ctx,k,token,v);err!=nil{t.Fatal(err)}
+ _,rec,err=b.Probe(ctx,k,time.Second);if err!=nil||rec!=nil{t.Fatal(rec,err)}
+ if err=b.Fill(ctx,k,token2,v);err!=nil{t.Fatal(err)}
+ time.Sleep(1100*time.Millisecond)
+ _,rec,err=b.Probe(ctx,k,time.Second);if err!=nil||rec!=nil{t.Fatal(rec,err)}
 }

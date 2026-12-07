@@ -33,13 +33,13 @@ func Load[T any](ctx context.Context,m *Manager,d *Definition[T],opts ...Option)
 	if errors.Is(err,ErrNotFound){r=repository.Record{}}else if err!=nil{return Snapshot[T]{},err}
 	return snapshot(m,d,k,r)
 }
-func Refresh[T any](ctx context.Context,m *Manager,d *Definition[T],opts ...Option)(Snapshot[T],error){return Load(ctx,m,d,opts...)}
+func Refresh[T any](ctx context.Context,m *Manager,d *Definition[T],opts ...Option)(Snapshot[T],error){k,err:=key(ctx,m,d,opts);if err!=nil{return Snapshot[T]{},err};r,err:=repository.LoadFresh(ctx,m.repo,k);if errors.Is(err,ErrNotFound){r=repository.Record{}}else if err!=nil{return Snapshot[T]{},err};return snapshot(m,d,k,r)}
 func Save[T any](ctx context.Context,m *Manager,d *Definition[T],s Snapshot[T],opts ...Option)(Snapshot[T],error){
 	k,err:=key(ctx,m,d,opts);if err!=nil{return Snapshot[T]{},err}
 	if s.owner!=m||s.key!=k||s.Version!=s.version{return Snapshot[T]{},ErrInvalidSnapshot}
 	if err=d.check(s.Value);err!=nil{return Snapshot[T]{},err}
 	values,err:=d.encode(s.Value);if err!=nil{return Snapshot[T]{},err}
-	old,err:=m.repo.Load(ctx,k)
+	old,err:=repository.LoadFresh(ctx,m.repo,k)
 	if errors.Is(err,ErrNotFound)&&s.version==0{old=repository.Record{}}else if errors.Is(err,ErrNotFound){return Snapshot[T]{},ErrVersionConflict}else if err!=nil{return Snapshot[T]{},err}
 	if old.Version!=s.version{return Snapshot[T]{},ErrVersionConflict}
 	p,err:=plaintext(m,d,k,old);if err!=nil{return Snapshot[T]{},err}
@@ -69,7 +69,7 @@ func Get[T,V any](ctx context.Context,m *Manager,d *Definition[T],selectValue fu
 	s,err:=Load(ctx,m,d,opts...);if err!=nil{return zero,err};return selectValue(s.Value),nil
 }
 func Exists[T any](ctx context.Context,m *Manager,d *Definition[T],opts ...Option)(bool,error){
-	k,err:=key(ctx,m,d,opts);if err!=nil{return false,err};_,err=m.repo.Load(ctx,k)
+	k,err:=key(ctx,m,d,opts);if err!=nil{return false,err};_,err=repository.LoadFresh(ctx,m.repo,k)
 	if errors.Is(err,ErrNotFound){return false,nil};return err==nil,err
 }
 func Reset[T any](ctx context.Context,m *Manager,d *Definition[T],opts ...Option)(Snapshot[T],error){
@@ -79,9 +79,9 @@ func setLock[T any](ctx context.Context,m *Manager,d *Definition[T],name string,
 	k,err:=key(ctx,m,d,opts);if err!=nil{return err}
 	found:=false;for _,f:=range d.fields{if f.name==name{found=true;break}}
 	if !found{return ErrMissingSetting}
-	r,err:=m.repo.Load(ctx,k)
+	r,err:=repository.LoadFresh(ctx,m.repo,k)
 	if errors.Is(err,ErrNotFound){
-		s,e:=Load(ctx,m,d,opts...);if e!=nil{return e};if _,e=Save(ctx,m,d,s,opts...);e!=nil{return e};r,err=m.repo.Load(ctx,k)
+		s,e:=Refresh(ctx,m,d,opts...);if e!=nil{return e};if _,e=Save(ctx,m,d,s,opts...);e!=nil{return e};r,err=repository.LoadFresh(ctx,m.repo,k)
 	}
 	if err!=nil{return err}
 	next:=r.Clone();if locked{next.Locked[name]=true}else{delete(next.Locked,name)}
