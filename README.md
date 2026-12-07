@@ -35,7 +35,7 @@ Imports: root package as settings, repository/memory, scope.
 - Encrypted fields use AES-256-GCM with scope/group/field associated data, random nonces and key IDs. Supply keys from a trusted secret store; never log snapshots. Saving with a new active key re-encrypts values. Export omits secrets.
 - Locks are persistent record metadata and protected by CAS. Application authorization is mandatory for Lock and Unlock.
 - Missing fields use defaults; removed fields are preserved by Save. Schema changes require explicit migrations.
-- Memory storage is for tests and development, not durable production storage. Scope inheritance, distributed caching, durable audit, migration orchestration and native Laravel Go provider/CLI are not yet complete.
+- Memory storage is for tests and development; SQL and Redis repositories are available for persistent storage. See [storage documentation](docs/storage.md). Scope inheritance, distributed caching, durable audit, migration orchestration and native Laravel Go provider/CLI are not yet complete.
 
 ## Checks
 
