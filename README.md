@@ -1,0 +1,46 @@
+# Laravel Go Settings
+
+Strongly typed, runtime-editable settings for Go applications. Independent of the web framework.
+
+**Development preview — not a stable release.** Core requires Go 1.23+. No third-party core dependencies.
+
+```bash
+go get github.com/abdulsalamalkhatib96/laravel-go-settings@main
+```
+
+```go
+type Payments struct {
+    DepositEnabled bool `settings:"deposit_enabled"`
+    Currency string `settings:"currency" required:"true"`
+}
+
+var payments = settings.Define("payments", Payments{true, "AED"})
+manager := settings.New(memory.New())
+if err := settings.Register(manager, payments); err != nil { return err }
+
+snapshot, err := settings.Update(ctx, manager, payments,
+    func(p *Payments) error { p.DepositEnabled = false; return nil },
+    settings.WithScope(scope.Brand("brand-123")),
+)
+```
+
+Imports: root package as settings, repository/memory, scope.
+
+## Guarantees and boundaries
+
+- Explicit typed registration; top-level exported fields require unique settings tags. Nested values use encoding/json and custom JSON marshalers.
+- Defaults are cloned via serialization; absent groups read defaults without writes.
+- Save uses a versioned snapshot, bound to the manager and namespace; stale saves fail. Update runs its callback once; retry only side-effect-free callbacks.
+- Global, brand, tenant, user and custom scopes are independent. Authenticate and authorize scope selection in the application.
+- Encrypted fields use AES-256-GCM with scope/group/field associated data, random nonces and key IDs. Supply keys from a trusted secret store; never log snapshots. Saving with a new active key re-encrypts values. Export omits secrets.
+- Locks are persistent record metadata and protected by CAS. Application authorization is mandatory for Lock and Unlock.
+- Missing fields use defaults; removed fields are preserved by Save. Schema changes require explicit migrations.
+- Memory storage is for tests and development, not durable production storage. Scope inheritance, distributed caching, durable audit, migration orchestration and native Laravel Go provider/CLI are not yet complete.
+
+## Checks
+
+```bash
+go test -race ./...
+go vet ./...
+```
+See ROADMAP.md for remaining work. MIT licensed.
