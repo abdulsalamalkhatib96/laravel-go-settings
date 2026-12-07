@@ -24,7 +24,8 @@ const (
 )
 
 type Store struct {
-	db *sql.DB
+	db executor
+	root *sql.DB
 	dialect Dialect
 }
 
@@ -34,7 +35,7 @@ func New(db *sql.DB, dialect Dialect) (*Store, error) {
 	if db == nil { return nil, errors.New("settings: nil database") }
 	switch dialect {
 	case MySQL, PostgreSQL, SQLite:
-		return &Store{db:db,dialect:dialect},nil
+		return &Store{db:db,root:db,dialect:dialect},nil
 	default:
 		return nil, errors.New("settings: unsupported SQL dialect")
 	}
