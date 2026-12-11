@@ -69,6 +69,9 @@ type Config struct {
 	// MaxEntries is per group and scope (default 100, maximum 1000).
 	// Older entries are evicted by count and a 2 MiB journal byte limit.
 	MaxEntries int
+	// OutboxCapacity enables durable metadata events, bounded per scope/group.
+	// Zero disables new events; a full enabled outbox rejects writes atomically.
+	OutboxCapacity int
 	// RetainFields lists explicitly approved non-secret wire values by group.
 	// Default: metadata only. Never allowlist credentials or sensitive values.
 	RetainFields map[string][]string
@@ -92,7 +95,7 @@ func New(source repository.Transactional, cfg Config) (*Repository, error) {
 	if cfg.MaxEntries == 0 {
 		cfg.MaxEntries = 100
 	}
-	if cfg.MaxEntries < 1 || cfg.MaxEntries > 1000 {
+	if cfg.MaxEntries < 1 || cfg.MaxEntries > 1000 || cfg.OutboxCapacity < 0 || cfg.OutboxCapacity > 1000 {
 		return nil, ErrInvalidConfig
 	}
 	r := &Repository{source: source, cfg: cfg, retain: make(map[string]map[string]bool)}
@@ -129,7 +132,7 @@ func (r *Repository) CheckRetainedFields(group string, allowed []string) error {
 }
 
 func journalKey(k repository.GroupKey) (repository.GroupKey, error) {
-	if k.Scope == "" || k.Group == "" || k.Scope == journalScope || len(k.Scope) > 512 || len(k.Group) > 64 || !utf8.ValidString(k.Scope) || !utf8.ValidString(k.Group) {
+	if k.Scope == "" || k.Group == "" || (k.Scope == journalScope || k.Scope == outboxScope) || len(k.Scope) > 512 || len(k.Group) > 64 || !utf8.ValidString(k.Scope) || !utf8.ValidString(k.Group) {
 		return repository.GroupKey{}, ErrInvalidConfig
 	}
 	raw, _ := json.Marshal(k)
@@ -301,6 +304,9 @@ func (v *view) mutate(ctx context.Context, k repository.GroupKey, operation stri
 	if err == nil {
 		var event Entry
 		event, err = v.r.append(ctx, v.tx, k, operation, actor, rec)
+		if err == nil && v.r.cfg.OutboxCapacity > 0 {
+			err = v.r.enqueue(ctx, v.tx, k, event)
+		}
 		if err == nil {
 			v.events = append(v.events, event)
 		}

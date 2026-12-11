@@ -13,6 +13,9 @@ import (
 type Options struct {
 	// EnableCommands registers the metadata-only settings:list command.
 	EnableCommands bool
+	// Audit commands are registered only for explicitly bound groups.
+	AuditGroups []AuditGroup
+	AuthorizeAudit AuditAuthorizer
 }
 
 // Package registers an explicitly application-owned manager. The caller owns
@@ -21,13 +24,25 @@ type Options struct {
 type Package struct {
 	manager *settings.Manager
 	options Options
+	auditGroups map[string]AuditGroup
 }
 
 func New(manager *settings.Manager, options Options) (*Package, error) {
 	if manager == nil {
 		return nil, settings.ErrRepositoryUnavailable
 	}
-	return &Package{manager: manager, options: options}, nil
+	groups := make(map[string]AuditGroup, len(options.AuditGroups))
+	for _, group := range options.AuditGroups {
+		if group.name == "" || group.history == nil || group.restore == nil || options.AuthorizeAudit == nil {
+			return nil, settings.ErrInvalidValue
+		}
+		if _, exists := groups[group.name]; exists {
+			return nil, settings.ErrDuplicateGroup
+		}
+		groups[group.name] = group
+	}
+	options.AuditGroups = nil
+	return &Package{manager: manager, options: options, auditGroups: groups}, nil
 }
 
 func (p *Package) Register(app *framework.Registrar) error {
@@ -37,6 +52,9 @@ func (p *Package) Register(app *framework.Registrar) error {
 	app.Services(p.manager)
 	if p.options.EnableCommands {
 		app.Commands(&listCommand{manager: p.manager})
+	}
+	if len(p.auditGroups) > 0 {
+		app.Commands(&auditCommand{pkg: p, operation: "history"}, &auditCommand{pkg: p, operation: "restore"})
 	}
 	return nil
 }
