@@ -43,6 +43,17 @@ func Register[T any](m *Manager, d *Definition[T]) error {
 			return ErrEncryptionFailed
 		}
 	}
+	if checker, ok := m.repo.(interface{ CheckRetainedFields(string, []string) error }); ok {
+		allowed := make([]string, 0, len(d.fields))
+		for _, f := range d.fields {
+			if !f.encrypted {
+				allowed = append(allowed, f.name)
+			}
+		}
+		if err := checker.CheckRetainedFields(d.group, allowed); err != nil {
+			return err
+		}
+	}
 	if _, err := d.prepare(d.defaults); err != nil {
 		return err
 	}
