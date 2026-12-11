@@ -69,3 +69,45 @@ jobs:
       - name: Vulnerability analysis
         working-directory: laravel
         run: go run golang.org/x/vuln/cmd/govulncheck@v1.10.0 ./...
+
+  publish-beta:
+    name: Publish v0.9.0 after CI
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.event.head_commit.message == 'release: publish v0.9.0'
+    needs: [test, storage, laravel]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    concurrency:
+      group: settings-release
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Publish immutable module tags
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(git ls-remote origin refs/heads/main | cut -f1)" = "$GITHUB_SHA"
+          refs=()
+          for tag in v0.9.0 laravel/v0.9.0; do
+            existing="$(git ls-remote --tags origin "refs/tags/$tag" | cut -f1)"
+            if [ -n "$existing" ]; then
+              test "$existing" = "$GITHUB_SHA"
+            else
+              git tag "$tag" "$GITHUB_SHA"
+              refs+=("refs/tags/$tag")
+            fi
+          done
+          if [ "${#refs[@]}" -gt 0 ]; then git push --atomic origin "${refs[@]}"; fi
+          if ! gh release view v0.9.0 >/dev/null 2>&1; then
+            gh release create v0.9.0 --verify-tag --prerelease --title "v0.9.0 — First public beta" --notes-file docs/current-release.md
+          fi
+      - name: Verify both Go module versions
+        run: |
+          set -euo pipefail
+          for module in github.com/abdulsalamalkhatib96/laravel-go-settings github.com/abdulsalamalkhatib96/laravel-go-settings/laravel; do
+            curl --fail --show-error --silent --retry 8 --retry-all-errors --retry-delay 3 --max-time 30 "https://proxy.golang.org/$module/@v/v0.9.0.info"
+          done

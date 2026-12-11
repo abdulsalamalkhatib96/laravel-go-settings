@@ -1,6 +1,6 @@
-# Native Laravel Go integration (development preview)
+# Native Laravel Go integration (public beta)
 
-The core remains framework-independent (Go 1.23+). The `laravel/` module targets Laravel Go v0.2.0 and Go 1.27.5 for CI. During development use a source checkout, because the root and adapter have not been released as a versioned pair. The local replace directive intentionally links the checkout's root module; it is not a downstream installation instruction.
+The core remains framework-independent (Go 1.23+). The `laravel/` module targets Laravel Go v0.2.0 and Go 1.27.5 for CI. Install the versioned adapter with `go get github.com/abdulsalamalkhatib96/laravel-go-settings/laravel@v0.9.0`. It requires the matching core v0.9.0. The local replace directive is only for development in a source checkout; downstream applications resolve the tagged root module.
 
 ```go
 import (

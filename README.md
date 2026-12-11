@@ -2,10 +2,10 @@
 
 Strongly typed, runtime-editable settings for Go applications. Independent of the web framework.
 
-**Development preview — not a stable release.** Core requires Go 1.23+. No third-party core dependencies.
+**v0.9.0 — Public beta, not a stable release.** Core requires Go 1.23+. No third-party core dependencies.
 
 ```bash
-go get github.com/abdulsalamalkhatib96/laravel-go-settings@main
+go get github.com/abdulsalamalkhatib96/laravel-go-settings@v0.9.0
 ```
 
 ```go
@@ -26,6 +26,12 @@ snapshot, err := settings.Update(ctx, manager, payments,
 
 Imports: root package as settings, repository/memory, scope.
 
+For native Laravel Go integration:
+
+```sh
+go get github.com/abdulsalamalkhatib96/laravel-go-settings/laravel@v0.9.0
+```
+
 ## Guarantees and boundaries
 
 - Explicit typed registration; top-level exported fields require unique settings tags. Nested values use native JSON interfaces. Optional typed codecs, duration/timezone/enum helpers, automatic Validate methods and named cross-field rules are available. See [types and validation](docs/types-and-validation.md) and the [runnable example](examples/advanced/main.go).
@@ -36,7 +42,7 @@ Imports: root package as settings, repository/memory, scope.
 - Locks are persistent record metadata and protected by CAS. Application authorization is mandatory for Lock and Unlock.
 - Missing fields use defaults; false, zero, empty and nullable values keep their meaning. Unknown top-level fields are preserved by Save by default; strict schema policies are opt-in. Malformed JSON and unsupported native types fail explicitly. Schema changes use the transactional [migration system](docs/migrations.md) on SQL or memory.
 - Defaults, reads and write candidates are validated. Save validates the decoded wire representation before the repository write and does not call application codecs or validators after a successful commit. Structured errors contain declared field/rule identifiers and never arbitrary callback messages.
-- Memory storage is for tests and development; SQL and Redis repositories are available for persistent storage. See [storage documentation](docs/storage.md). Optional [cache decorators](docs/cache.md) support memory and shared Redis, with explicit bounded-staleness or strong reads. Explicit whole-group scope resolution and non-secret import are available; see [scope resolution](docs/scope-resolution.md). A native Laravel Go service provider and metadata-only list command are available in the [development adapter](docs/laravel.md). Opt-in transactional [audit history and non-secret restore](docs/audit.md) support SQL/memory, bounded history, best-effort post-commit notifications and an optional [durable metadata outbox](docs/outbox.md). The native adapter also supports explicitly authorized history and restore commands. Field-level merging and versioned adapter distribution remain outstanding.
+- Memory storage is for tests and development; SQL and Redis repositories are available for persistent storage. See [storage documentation](docs/storage.md). Optional [cache decorators](docs/cache.md) support memory and shared Redis, with explicit bounded-staleness or strong reads. Explicit whole-group scope resolution and non-secret import are available; see [scope resolution](docs/scope-resolution.md). A native Laravel Go service provider and metadata-only list command are available in the [Laravel adapter](docs/laravel.md). Opt-in transactional [audit history and non-secret restore](docs/audit.md) support SQL/memory, bounded history, best-effort post-commit notifications and an optional [durable metadata outbox](docs/outbox.md). The native adapter also supports explicitly authorized history and restore commands. Field-level merging and global outbox enumeration remain outstanding.
 
 ## Checks
 
