@@ -16,3 +16,7 @@ Invoke through your Laravel application's command runner. Restore writes a new v
 ## Discovering targets on main
 
 A trusted cross-tenant worker may use `targets, next, err := repo.PendingTargets(ctx, cursor, 25)` on SQL and memory stores. Start with an empty cursor. Process only authorized targets with PublishPending. Advance after successful processing, including empty pages, until next is empty. Start a new pass to catch concurrent inserts. The limit (1–100) counts scanned outboxes, including drained ones. SQL streams each page in one query. For large deployments add an index on (scope_key, deleted, group_name) through the application migration process. Never expose these identifiers through a tenant endpoint. Delivery remains at least once.
+
+## SQLite discovery measurement
+
+Reproduce in the integration module with `go test -run '^$' -bench BenchmarkDiscoverSQLite -benchtime=1s -benchmem -count=3 .`. On Linux amd64, Go 1.27.5, GOMAXPROCS=3, a local SQLite file with 100 tenants and one pending event per tenant took 0.821–0.872 ms per page of 100 targets across three samples. Each operation allocated about 283 kB. The benchmark includes indexed discovery and metadata decoding. It excludes writes, broker delivery, network latency and concurrent writers. Remeasure with representative payloads, drained queues and the deployed SQL engine.
