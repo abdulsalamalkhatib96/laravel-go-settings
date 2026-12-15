@@ -4,4 +4,13 @@
 
 `Import(ctx, manager, definition, patch, settings.WithScope(scope.Tenant(tenantID)))` applies a nonempty map of JSON values to known non-secret fields. It refreshes the target group and uses ordinary validation, locks and compare-and-swap. Unknown and encrypted fields are rejected; existing secrets are retained. Treat the patch as untrusted input and authorize the target scope and editable settings in the application. Do not blindly retry conflicts.
 
-The framework provider, CLI, durable audit/restore and field-level inheritance are not supplied by this change.
+## Explicit field resolution
+
+```go
+view, sources, err := settings.ResolveFields(ctx, manager, definition,
+    settings.FieldLayer{Scope: scope.Tenant(tenantID), Fields: []string{"active"}},
+    settings.FieldLayer{Scope: scope.Global(), Fields: []string{"active", "country"}},
+)
+```
+
+Authorize every layer before calling. The first persisted selected field wins, including explicit zero, false and null. The result is detached and validated as a whole. Sources maps persisted field names to their scope keys. Unselected fields retain definition defaults. This operation rejects groups with encrypted fields, duplicate scopes and unknown names. It does not provide a transactional snapshot. Save stores a full group, so keep the field selection policy in application code.

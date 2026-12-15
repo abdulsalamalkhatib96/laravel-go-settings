@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"testing"
 	"time"
 
@@ -18,7 +19,7 @@ import (
 func TestDurableAuditOutboxSQL(t *testing.T) {
 	cases := []struct {
 		name, driver, dsn string
-		dialect sqlstore.Dialect
+		dialect           sqlstore.Dialect
 	}{
 		{"sqlite", "sqlite3", "", sqlstore.SQLite},
 		{"mysql", "mysql", os.Getenv("SETTINGS_TEST_MYSQL"), sqlstore.MySQL},
@@ -67,6 +68,10 @@ func TestDurableAuditOutboxSQL(t *testing.T) {
 			current, err := restarted.Load(ctx, k)
 			if err != nil || current.Version != rec.Version {
 				t.Fatalf("partial write: %v", err)
+			}
+			targets, _, err := restarted.PendingTargets(ctx, "", 100)
+			if err != nil || !slices.Contains(targets, k) {
+				t.Fatal("missing durable target", err)
 			}
 			pending, err := restarted.PendingEvents(ctx, k, 10)
 			if err != nil || len(pending) != 1 || pending[0].Entry.Version != rec.Version {

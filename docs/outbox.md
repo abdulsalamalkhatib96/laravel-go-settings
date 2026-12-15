@@ -12,3 +12,7 @@ settings:restore payments 4 --scope=tenant --id=tenant-a --expected=7 --confirm
 ```
 
 Invoke through your Laravel application's command runner. Restore writes a new version using existing validation, retained non-secret fields, locks and CAS. No settings values are printed. No arbitrary write command or secret import is exposed.
+
+## Discovering targets on main
+
+A trusted cross-tenant worker may use `targets, next, err := repo.PendingTargets(ctx, cursor, 25)` on SQL and memory stores. Start with an empty cursor. Process only authorized targets with PublishPending. Advance after successful processing, including empty pages, until next is empty. Start a new pass to catch concurrent inserts. The limit (1–100) counts scanned outboxes, including drained ones. SQL streams each page in one query. For large deployments add an index on (scope_key, deleted, group_name) through the application migration process. Never expose these identifiers through a tenant endpoint. Delivery remains at least once.

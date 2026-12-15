@@ -70,3 +70,43 @@ func TestOutboxCapacityRetentionAndRetry(t *testing.T) {
 		t.Fatal("reserved namespace exposed")
 	}
 }
+
+func TestTargetDiscovery(t *testing.T) {
+	ctx := WithActor(context.Background(), "system")
+	r, e := New(memory.New(), Config{OutboxCapacity: 1})
+	if e != nil {
+		t.Fatal(e)
+	}
+	for _, name := range []string{"a", "b", "c"} {
+		k := repository.GroupKey{Group: "region", Scope: name}
+		if _, e := r.Create(ctx, k, repository.Record{}); e != nil {
+			t.Fatal(e)
+		}
+		if name == "b" {
+			if _, e := r.PublishPending(ctx, k, 1, func(context.Context, Event) error { return nil }); e != nil {
+				t.Fatal(e)
+			}
+		}
+	}
+	seen := map[string]int{}
+	cursor := ""
+	for i := 0; i < 4; i++ {
+		page, next, e := r.PendingTargets(ctx, cursor, 1)
+		if e != nil {
+			t.Fatal(e)
+		}
+		for _, k := range page {
+			seen[k.Scope]++
+		}
+		cursor = next
+		if next == "" {
+			break
+		}
+	}
+	if cursor != "" || seen["a"] != 1 || seen["c"] != 1 || len(seen) != 2 {
+		t.Fatal(seen)
+	}
+	if _, _, e := r.PendingTargets(ctx, "bad", 1); !errors.Is(e, ErrInvalidConfig) {
+		t.Fatal(e)
+	}
+}
