@@ -1,5 +1,8 @@
 # Laravel Go Settings
 
+> **Compatibility on main** — The Laravel integration now targets `go.laravel.com v0.3.0`. Use Go 1.27.5 or a newer patched toolchain for verification. The versioned installation instructions below refer to the previous tag on Laravel Go v0.2.0. Pin a reviewed commit to use the new baseline.
+
+
 Strongly typed, runtime-editable settings for Go applications. Independent of the web framework.
 
 **v0.9.0 — Public beta, not a stable release.** Core requires Go 1.23+. No third-party core dependencies.
