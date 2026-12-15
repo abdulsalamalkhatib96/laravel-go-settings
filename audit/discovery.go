@@ -3,9 +3,9 @@ package audit
 import (
 	"context"
 	"encoding/hex"
-	"encoding/json"
-	"github.com/abdulsalamalkhatib96/laravel-go-settings/repository"
 	"strings"
+
+	"github.com/abdulsalamalkhatib96/laravel-go-settings/repository"
 )
 
 type scopeReader interface {
@@ -36,10 +36,9 @@ func (r *Repository) PendingTargets(ctx context.Context, after string, limit int
 		if err := ctx.Err(); err != nil {
 			return err
 		}
-		raw := record.Values["outbox"]
-		var box outbox
-		if len(raw) > maxJournalBytes || json.Unmarshal(raw, &box) != nil || len(box.Events) > 1000 {
-			return ErrCorrupt
+		box, err := decodeOutbox(record.Values["outbox"])
+		if err != nil {
+			return err
 		}
 		expected, err := journalKey(box.Target)
 		if err != nil || expected.Group != name {

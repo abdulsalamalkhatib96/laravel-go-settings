@@ -48,20 +48,28 @@ func loadOutbox(ctx context.Context, source repository.Repository, k repository.
 	if err != nil {
 		return key, repository.Record{}, outbox{}, err
 	}
-	raw := rec.Values["outbox"]
-	var box outbox
-	if len(raw) > maxJournalBytes || json.Unmarshal(raw, &box) != nil || box.Target != k || len(box.Events) > 1000 {
+	box, err := decodeOutbox(rec.Values["outbox"])
+	if err != nil || box.Target != k {
 		return key, rec, outbox{}, ErrCorrupt
 	}
+	return key, rec, box, nil
+}
+
+func decodeOutbox(raw json.RawMessage) (outbox, error) {
+	var box outbox
+	if len(raw) > maxJournalBytes || json.Unmarshal(raw, &box) != nil || len(box.Events) > 1000 {
+		return outbox{}, ErrCorrupt
+	}
+	k := box.Target
 	var last uint64
 	for _, event := range box.Events {
 		e := event.Entry
 		if event.ID != eventID(k, e.Version) || e.Scope != k.Scope || e.Group != k.Group || e.Version <= last || e.At.IsZero() {
-			return key, rec, outbox{}, ErrCorrupt
+			return outbox{}, ErrCorrupt
 		}
 		last = e.Version
 	}
-	return key, rec, box, nil
+	return box, nil
 }
 
 func saveOutbox(ctx context.Context, tx repository.Repository, key repository.GroupKey, rec repository.Record, box outbox) error {

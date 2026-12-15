@@ -50,7 +50,9 @@ jobs:
           SETTINGS_TEST_MYSQL: root:testpassword@tcp(127.0.0.1:3306)/settings_test
           SETTINGS_TEST_POSTGRES: postgres://postgres:testpassword@127.0.0.1:5432/settings_test?sslmode=disable
           SETTINGS_TEST_REDIS: 127.0.0.1:6379
-        run: go test -mod=mod -race -v ./...
+        run: |
+          go test -mod=mod -race -v ./...
+          SETTINGS_DISCOVERY_PROFILE=1 go test -mod=readonly -race -v -run '^TestDiscoveryProfile$' -count=1 .
 
   laravel:
     runs-on: ubuntu-latest
