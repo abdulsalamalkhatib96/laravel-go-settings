@@ -60,3 +60,26 @@ Run real storage tests: cd integration && go test -mod=mod -race -v ./...
 Set SETTINGS_TEST_MYSQL, SETTINGS_TEST_POSTGRES and SETTINGS_TEST_REDIS to
 dedicated disposable services; SQL tests delete rows in settings_groups.
 Never point these tests at a production database.
+
+## Workload verification
+
+CI runs TestMixedProfile against dedicated SQLite, MySQL, PostgreSQL and
+Redis instances. The profile uses 32 tenant keys and eight workers. It
+issues 1,800 reads and 200 read/compare-and-swap attempts. Alternate
+updates target the same hot key. A stale writer must return a version
+conflict. Every final revision must equal the number of acknowledged
+updates for its tenant. A timing sample includes both load and update for
+writes, including conflicts. The race detector is enabled in CI.
+
+To reproduce locally, run the following from the integration module with
+only disposable services configured. SQLite runs in a temporary directory.
+The other backends use SETTINGS_TEST_MYSQL, SETTINGS_TEST_POSTGRES and
+SETTINGS_TEST_REDIS. Unconfigured backends skip.
+
+```sh
+SETTINGS_MIXED_PROFILE=1 go test -race -count=3 -v -run '^TestMixedProfile$' .
+```
+
+This profile tests consistency under contention. Before deployment, compare
+the observed distribution with the target payload sizes, connection pools,
+read/write mix, network latency and cache policy. CI timings are not an SLA.

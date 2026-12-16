@@ -52,6 +52,7 @@ jobs:
           SETTINGS_TEST_REDIS: 127.0.0.1:6379
         run: |
           go test -mod=mod -race -v ./...
+          SETTINGS_MIXED_PROFILE=1 go test -mod=readonly -race -v -run '^TestMixedProfile$' -count=1 .
           SETTINGS_DISCOVERY_PROFILE=1 go test -mod=readonly -race -v -run '^TestDiscoveryProfile$' -count=1 .
 
   laravel:
@@ -72,12 +73,33 @@ jobs:
         working-directory: laravel
         run: go run golang.org/x/vuln/cmd/govulncheck@v1.10.0 ./...
 
+  api:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          path: current
+          persist-credentials: false
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          repository: abdulsalamalkhatib96/laravel-go-settings
+          ref: 18512ea41f6bd9b89de4ba0ef3f23a0d1cddb623
+          path: baseline
+          persist-credentials: false
+      - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16
+        with:
+          go-version: '1.27.5'
+          cache-dependency-path: current/laravel/go.sum
+      - run: go install golang.org/x/exp/cmd/apidiff@v0.0.0-20261214193729-c46b427933ef
+      - run: bash current/scripts/check-api.sh baseline
+
   publish-beta:
     name: Publish v0.9.0 after CI
     if: >-
       github.event_name == 'push' && github.ref == 'refs/heads/main' &&
       github.event.head_commit.message == 'release: publish v0.9.0'
-    needs: [test, storage, laravel]
+    needs: [test, storage, laravel, api]
     runs-on: ubuntu-latest
     permissions:
       contents: write
