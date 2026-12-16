@@ -3,7 +3,7 @@ module github.com/abdulsalamalkhatib96/laravel-go-settings/laravel
 go 1.27.0
 
 require (
-	github.com/abdulsalamalkhatib96/laravel-go-settings v0.9.0
+	github.com/abdulsalamalkhatib96/laravel-go-settings v0.10.0-beta.1
 	go.laravel.com v0.3.0
 )
 

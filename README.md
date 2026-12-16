@@ -1,14 +1,13 @@
 # Laravel Go Settings
 
-> **Compatibility on main** — The Laravel integration now targets `go.laravel.com v0.3.0`. Use Go 1.27.5 or a newer patched toolchain for verification. The versioned installation instructions below refer to the previous tag on Laravel Go v0.2.0. Pin a reviewed commit to use the new baseline.
-
+> **v0.10.0-beta.1** targets Laravel Go v0.3.0. The previous v0.9.0 beta targets v0.2.0. Review the [upgrade notes](docs/current-release.md) before changing versions.
 
 Strongly typed, runtime-editable settings for Go applications. Independent of the web framework.
 
-**v0.9.0 — Public beta, not a stable release.** Core requires Go 1.23+. No third-party core dependencies.
+**v0.10.0-beta.1 — Evaluation release.** Core requires Go 1.23+. No third-party core dependencies.
 
 ```bash
-go get github.com/abdulsalamalkhatib96/laravel-go-settings@v0.9.0
+go get github.com/abdulsalamalkhatib96/laravel-go-settings@v0.10.0-beta.1
 ```
 
 ```go
@@ -32,7 +31,7 @@ Imports: root package as settings, repository/memory, scope.
 For native Laravel Go integration:
 
 ```sh
-go get github.com/abdulsalamalkhatib96/laravel-go-settings/laravel@v0.9.0
+go get github.com/abdulsalamalkhatib96/laravel-go-settings/laravel@v0.10.0-beta.1
 ```
 
 ## Guarantees and boundaries

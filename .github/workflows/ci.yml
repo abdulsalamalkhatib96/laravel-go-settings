@@ -137,3 +137,50 @@ jobs:
           for module in github.com/abdulsalamalkhatib96/laravel-go-settings github.com/abdulsalamalkhatib96/laravel-go-settings/laravel; do
             curl --fail --show-error --silent --retry 8 --retry-all-errors --retry-delay 3 --max-time 30 "https://proxy.golang.org/$module/@v/v0.9.0.info"
           done
+
+  publish-preview:
+    name: Publish v0.10.0-beta.1 after verification
+    if: >-
+      github.repository == 'abdulsalamalkhatib96/laravel-go-settings' &&
+      github.event_name == 'push' && github.ref == 'refs/heads/main' &&
+      github.event.before == '5074e5f16e39eac8689e27a512a4ab854f262837' &&
+      github.event.head_commit.message == 'release: publish v0.10.0-beta.1'
+    needs: [test, storage, laravel, api]
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: write
+      actions: read
+    concurrency:
+      group: release
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 2
+      - name: Publish the verified preview without moving existing tags
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          version="v0.10.0-beta.1"
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(git rev-parse HEAD^)" = "5074e5f16e39eac8689e27a512a4ab854f262837"
+          test "$(git ls-remote --exit-code origin refs/heads/main | cut -f1)" = "$GITHUB_SHA"
+          git diff --exit-code HEAD^ HEAD -- '*.go'
+          grep -Fq "$version" docs/current-release.md
+          refs=()
+          for tag in "$version" "laravel/$version"; do
+            remote="$(git ls-remote --tags origin "refs/tags/$tag" | cut -f1)"
+            if [[ -n "$remote" ]]; then
+              test "$remote" = "$GITHUB_SHA"
+            else
+              refs+=("$GITHUB_SHA:refs/tags/$tag")
+            fi
+          done
+          if (( ${#refs[@]} )); then git push --atomic origin "${refs[@]}"; fi
+          if ! gh release view "$version" >/dev/null 2>&1; then
+            gh release create "$version" --verify-tag --prerelease --title "$version — Settings" --notes-file docs/current-release.md
+          fi
+          gh release view "$version" --json tagName,isPrerelease,isDraft |
+            jq -e --arg v "$version" '.tagName == $v and .isPrerelease and (.isDraft | not)'
