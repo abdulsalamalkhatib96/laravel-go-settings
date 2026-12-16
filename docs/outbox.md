@@ -36,3 +36,9 @@ and verifies the exact remaining set through ten full cursor scans.
 CI exercises SQLite, MySQL and PostgreSQL with the default schema. The
 reported p95 includes short or empty final pages and any existing test
 outboxes. It excludes setup, concurrent writers and delivery.
+
+When the audit decorator wraps a transactional cache, VisitScope reads
+directly from the underlying SQL or memory store. Existing stored rows must
+have an events array. Missing or null arrays are corrupt. A drained outbox
+contains an empty array. During upgrades investigate any malformed records
+against the delivery log before attempting repair.

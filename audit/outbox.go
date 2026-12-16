@@ -57,7 +57,7 @@ func loadOutbox(ctx context.Context, source repository.Repository, k repository.
 
 func decodeOutbox(raw json.RawMessage) (outbox, error) {
 	var box outbox
-	if len(raw) > maxJournalBytes || json.Unmarshal(raw, &box) != nil || len(box.Events) > 1000 {
+	if len(raw) > maxJournalBytes || json.Unmarshal(raw, &box) != nil || box.Events == nil || len(box.Events) > 1000 {
 		return outbox{}, ErrCorrupt
 	}
 	k := box.Target

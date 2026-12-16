@@ -14,3 +14,16 @@ view, sources, err := settings.ResolveFields(ctx, manager, definition,
 ```
 
 Authorize every layer before calling. The first persisted selected field wins, including explicit zero, false and null. The result is detached and validated as a whole. Sources maps persisted field names to their scope keys. Unselected fields retain definition defaults. This operation rejects groups with encrypted fields, duplicate scopes and unknown names. It does not provide a transactional snapshot. Save stores a full group, so keep the field selection policy in application code.
+
+## Reserved namespace migration
+
+On main, Custom rejects the exact built-in names global, tenant, user and
+brand. Check Custom calls before upgrading. Previously these aliases could
+share a storage key with a built-in scope. Use the corresponding built-in
+constructor when sharing was intentional. Otherwise verify ownership before
+moving data to a distinct name. Decode and re-encrypt encrypted fields for
+the new scope using the application, since their authentication binds the key.
+
+The first field lock on an absent group now creates the validated defaults,
+encrypted fields and lock in a single write. Concurrent initialization can
+return a version conflict. Reload and decide whether the change is still valid.

@@ -11,6 +11,7 @@ import (
 	"errors"
 	"math"
 	"strings"
+	"sync"
 	"time"
 	"unicode/utf8"
 
@@ -274,6 +275,7 @@ func (r *Repository) Retained(ctx context.Context, k repository.GroupKey, versio
 }
 
 type view struct {
+	mu sync.Mutex
 	r *Repository
 	tx repository.Repository
 	failed error
@@ -281,6 +283,8 @@ type view struct {
 }
 
 func (v *view) Load(ctx context.Context, k repository.GroupKey) (repository.Record, error) {
+	v.mu.Lock()
+	defer v.mu.Unlock()
 	if _, err := journalKey(k); err != nil {
 		return repository.Record{}, err
 	}
@@ -288,6 +292,8 @@ func (v *view) Load(ctx context.Context, k repository.GroupKey) (repository.Reco
 }
 
 func (v *view) mutate(ctx context.Context, k repository.GroupKey, operation string, fn func() (repository.Record, error)) (repository.Record, error) {
+	v.mu.Lock()
+	defer v.mu.Unlock()
 	if v.failed != nil {
 		return repository.Record{}, v.failed
 	}
@@ -341,6 +347,8 @@ func (v *view) Delete(ctx context.Context, k repository.GroupKey, version uint64
 
 // Transact wraps the entire source transaction. Even if a callback ignores an
 // audit write error, the outer transaction is poisoned and rolls back.
+// Concurrent calls on the view are serialized. Join all workers before
+// returning from fn and never retain the view after the callback returns.
 func (r *Repository) Transact(ctx context.Context, fn func(repository.Repository) error) error {
 	if fn == nil {
 		return ErrInvalidConfig

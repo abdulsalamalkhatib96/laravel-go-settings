@@ -70,6 +70,12 @@ func Save[T any](ctx context.Context, m *Manager, d *Definition[T], s Snapshot[T
 	if err != nil {
 		return Snapshot[T]{}, err
 	}
+	return saveAt(ctx, m, d, s, k, "")
+}
+
+// saveAt keeps encryption, validation and an optional initial field lock in
+// the same write. initialLock is only provided for a new snapshot.
+func saveAt[T any](ctx context.Context, m *Manager, d *Definition[T], s Snapshot[T], k repository.GroupKey, initialLock string) (Snapshot[T], error) {
 	if s.owner != m || s.key != k || s.Version != s.version {
 		return Snapshot[T]{}, ErrInvalidSnapshot
 	}
@@ -120,6 +126,9 @@ func Save[T any](ctx context.Context, m *Manager, d *Definition[T], s Snapshot[T
 		next.Values[f.name] = b
 	}
 	if s.version == 0 {
+		if initialLock != "" {
+			next.Locked[initialLock] = true
+		}
 		next, err = m.repo.Create(ctx, k, next)
 	} else {
 		next, err = m.repo.CompareAndSwap(ctx, k, s.version, next)
@@ -194,14 +203,16 @@ func setLock[T any](ctx context.Context, m *Manager, d *Definition[T], name stri
 	}
 	r, err := repository.LoadFresh(ctx, m.repo, k)
 	if errors.Is(err, ErrNotFound) {
-		s, e := Refresh(ctx, m, d, opts...)
+		s, e := snapshot(m, d, k, repository.Record{})
 		if e != nil {
 			return e
 		}
-		if _, e = Save(ctx, m, d, s, opts...); e != nil {
-			return e
+		initialLock := ""
+		if locked {
+			initialLock = name
 		}
-		r, err = repository.LoadFresh(ctx, m.repo, k)
+		_, e = saveAt(ctx, m, d, s, k, initialLock)
+		return e
 	}
 	if err != nil {
 		return err
