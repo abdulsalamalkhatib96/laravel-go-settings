@@ -1,10 +1,22 @@
-# Laravel Go Settings
+# ![Laravel Go Settings • Typed runtime configuration](https://raw.githubusercontent.com/abdulsalamalkhatib96/abdulsalamalkhatib96/main/banners/settings.png)
+
+[![Tagged v0.10.0-beta.1](https://img.shields.io/badge/tag-v0.10.0--beta.1-096879?style=flat-square)](https://github.com/abdulsalamalkhatib96/laravel-go-settings/tree/v0.10.0-beta.1)
+[![CI on main](https://github.com/abdulsalamalkhatib96/laravel-go-settings/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/abdulsalamalkhatib96/laravel-go-settings/actions/workflows/ci.yml)
+[![License MIT](https://img.shields.io/badge/license-MIT-14324c?style=flat-square)](LICENSE)
+
+[Example](#quick-start) · [All 14 packages](https://github.com/abdulsalamalkhatib96/abdulsalamalkhatib96/blob/main/PACKAGES.md) · [Releases](https://github.com/abdulsalamalkhatib96/laravel-go-settings/releases) · [Issues](https://github.com/abdulsalamalkhatib96/laravel-go-settings/issues)
+
+| Tagged version | Go module | Laravel Go target | Status |
+| --- | --- | --- | --- |
+| [v0.10.0-beta.1](https://github.com/abdulsalamalkhatib96/laravel-go-settings/tree/v0.10.0-beta.1) | 1.23.0+ | v0.3.0 · separate module | Public beta |
 
 > **v0.10.0-beta.1** targets Laravel Go v0.3.0. The previous v0.9.0 beta targets v0.2.0. Review the [upgrade notes](docs/current-release.md) before changing versions.
 
 Strongly typed, runtime-editable settings for Go applications. Independent of the web framework.
 
 **v0.10.0-beta.1 — Evaluation release.** Core requires Go 1.23+. No third-party core dependencies.
+
+## Quick start
 
 ```bash
 go get github.com/abdulsalamalkhatib96/laravel-go-settings@v0.10.0-beta.1
